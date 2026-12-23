@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Patang – Desi Terrace Kite Game</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Full-screen 2D game canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Minimal top HUD during gameplay -->
+  <div id="hud" class="hidden">
+    <div class="hud-pill">City: <span id="hudCity">-</span></div>
+    <div class="hud-pill">Score: <span id="hudScore">0</span></div>
+    <div class="hud-pill">Kites Cut: <span id="hudCuts">0</span></div>
+    <button id="muteBtn" class="hud-btn" type="button">Sound: ON</button>
+    <button id="leaderboardBtn" class="hud-btn">Top 10</button>
+  </div>
+
+  <!-- On-screen quick feedback (e.g., "KAI PO CHE!") -->
+  <div id="toast" class="hidden"></div>
+
+  <!-- Bottom control hint -->
+  <div id="controlsHint" class="hidden">
+    Drag / Swipe to steer • Fast Pull to cut rival string (Pench!)
+  </div>
+
+  <!-- City Entry Modal (Required before playing, NO login) -->
+  <div id="cityModal" class="overlay">
+    <div class="card">
+      <h1>PATANG</h1>
+      <p class="subtitle">Desi Terrace Kite Battle • No Login Needed</p>
+
+      <label for="cityInput">Enter Your City</label>
+      <input
+        type="text"
+        id="cityInput"
+        placeholder="e.g., Ahmedabad, Surat, Jaipur"
+        maxlength="30"
+        autocomplete="off"
+      />
+
+      <div class="quick-cities">
+        <button type="button" class="chip" data-city="Ahmedabad">Ahmedabad</button>
+        <button type="button" class="chip" data-city="Surat">Surat</button>
+        <button type="button" class="chip" data-city="Gandhinagar">Gandhinagar</button>
+        <button type="button" class="chip" data-city="Jaipur">Jaipur</button>
+        <button type="button" class="chip" data-city="Vadodara">Vadodara</button>
+      </div>
+
+      <button id="startBtn" class="primary-btn">Start Flying</button>
+      <button id="openBoardFromStart" class="secondary-btn">View Top 10 Cities</button>
+    </div>
+  </div>
+
+  <!-- Top 10 Cities Leaderboard Modal -->
+  <div id="leaderboardModal" class="overlay hidden">
+    <div class="card">
+      <h2>Top 10 Cities</h2>
+      <p class="subtitle">Combined score of all players per city</p>
+      <ol id="leaderboardList" class="leaderboard-list">
+        <li>Loading leaderboard...</li>
+      </ol>
+      <button id="closeBoardBtn" class="primary-btn">Back</button>
+    </div>
+  </div>
+
+  <!-- Round Over Modal (when your string gets cut) -->
+  <div id="gameOverModal" class="overlay hidden">
+    <div class="card">
+      <h2>Oh! Kata!</h2>
+      <p class="subtitle">Your kite was cut! Points added to <strong id="goCity">-</strong></p>
+      <div class="score-summary">
+        <div>Run Score: <strong id="goScore">0</strong></div>
+        <div>Kites Cut: <strong id="goCuts">0</strong></div>
+      </div>
+      <button id="playAgainBtn" class="primary-btn">Fly Again</button>
+      <button id="goBoardBtn" class="secondary-btn">Top 10 Cities</button>
+    </div>
+  </div>
+
+  <script type="module" src="firebase.js"></script>
+  <script type="module" src="audio.js"></script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
