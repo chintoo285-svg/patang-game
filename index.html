@@ -2,82 +2,103 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Patang – Desi Terrace Kite Game</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mario Kite Festival – 1 Kodi Challenge</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- Full-screen 2D game canvas -->
-  <canvas id="gameCanvas"></canvas>
+  <div id="gameFrame">
+    <canvas id="gameCanvas"></canvas>
 
-  <!-- Minimal top HUD during gameplay -->
-  <div id="hud" class="hidden">
-    <div class="hud-pill">City: <span id="hudCity">-</span></div>
-    <div class="hud-pill">Score: <span id="hudScore">0</span></div>
-    <div class="hud-pill">Kites Cut: <span id="hudCuts">0</span></div>
-    <button id="muteBtn" class="hud-btn" type="button">Sound: ON</button>
-    <button id="leaderboardBtn" class="hud-btn">Top 10</button>
-  </div>
-
-  <!-- On-screen quick feedback (e.g., "KAI PO CHE!") -->
-  <div id="toast" class="hidden"></div>
-
-  <!-- Bottom control hint -->
-  <div id="controlsHint" class="hidden">
-    Drag / Swipe to steer • Fast Pull to cut rival string (Pench!)
-  </div>
-
-  <!-- City Entry Modal (Required before playing, NO login) -->
-  <div id="cityModal" class="overlay">
-    <div class="card">
-      <h1>PATANG</h1>
-      <p class="subtitle">Desi Terrace Kite Battle • No Login Needed</p>
-
-      <label for="cityInput">Enter Your City</label>
-      <input
-        type="text"
-        id="cityInput"
-        placeholder="e.g., Ahmedabad, Surat, Jaipur"
-        maxlength="30"
-        autocomplete="off"
-      />
-
-      <div class="quick-cities">
-        <button type="button" class="chip" data-city="Ahmedabad">Ahmedabad</button>
-        <button type="button" class="chip" data-city="Surat">Surat</button>
-        <button type="button" class="chip" data-city="Gandhinagar">Gandhinagar</button>
-        <button type="button" class="chip" data-city="Jaipur">Jaipur</button>
-        <button type="button" class="chip" data-city="Vadodara">Vadodara</button>
+    <!-- Top HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div id="hearts" class="hearts">❤️❤️❤️</div>
+        <div class="hud-pill">Kites: <span id="hudKites">0</span>/20</div>
       </div>
-
-      <button id="startBtn" class="primary-btn">Start Flying</button>
-      <button id="openBoardFromStart" class="secondary-btn">View Top 10 Cities</button>
-    </div>
-  </div>
-
-  <!-- Top 10 Cities Leaderboard Modal -->
-  <div id="leaderboardModal" class="overlay hidden">
-    <div class="card">
-      <h2>Top 10 Cities</h2>
-      <p class="subtitle">Combined score of all players per city</p>
-      <ol id="leaderboardList" class="leaderboard-list">
-        <li>Loading leaderboard...</li>
-      </ol>
-      <button id="closeBoardBtn" class="primary-btn">Back</button>
-    </div>
-  </div>
-
-  <!-- Round Over Modal (when your string gets cut) -->
-  <div id="gameOverModal" class="overlay hidden">
-    <div class="card">
-      <h2>Oh! Kata!</h2>
-      <p class="subtitle">Your kite was cut! Points added to <strong id="goCity">-</strong></p>
-      <div class="score-summary">
-        <div>Run Score: <strong id="goScore">0</strong></div>
-        <div>Kites Cut: <strong id="goCuts">0</strong></div>
+      <div class="hud-right">
+        <div class="hud-pill">City: <span id="hudCity">-</span></div>
+        <button id="muteBtn" class="hud-btn" type="button">🔊</button>
       </div>
-      <button id="playAgainBtn" class="primary-btn">Fly Again</button>
-      <button id="goBoardBtn" class="secondary-btn">Top 10 Cities</button>
+    </div>
+
+    <!-- On-screen popup (e.g., "+1 Kite!", "DUCK!", "1 KODI!") -->
+    <div id="toast" class="hidden"></div>
+
+    <!-- Bottom Thumb Controls for 9:16 mobile -->
+    <div id="controlsHint" class="hidden">
+      <button id="duckBtn" class="ctrl-btn duck-btn" type="button">⬇ DUCK</button>
+      <div class="ctrl-tip">Tap near kite thread above head to catch!</div>
+    </div>
+
+    <!-- City Entry Modal (No login required) -->
+    <div id="cityModal" class="overlay">
+      <div class="card">
+        <div class="brand-tag">MARIO MOBILITY</div>
+        <h1>Mario Kite Festival</h1>
+        <p class="subtitle">Collect 20 Kites (1 Kodi) • Duck Throat-Level Threads!</p>
+
+        <label for="cityInput">Enter Your City</label>
+        <input
+          type="text"
+          id="cityInput"
+          placeholder="e.g., Ahmedabad, Surat, Gandhinagar"
+          maxlength="30"
+          autocomplete="off"
+        />
+
+        <div class="quick-cities">
+          <button type="button" class="chip" data-city="Ahmedabad">Ahmedabad</button>
+          <button type="button" class="chip" data-city="Surat">Surat</button>
+          <button type="button" class="chip" data-city="Gandhinagar">Gandhinagar</button>
+          <button type="button" class="chip" data-city="Jaipur">Jaipur</button>
+          <button type="button" class="chip" data-city="Vadodara">Vadodara</button>
+        </div>
+
+        <button id="startBtn" class="primary-btn">Start Ride</button>
+        <button id="openBoardFromStart" class="secondary-btn">Top 10 Cities</button>
+      </div>
+    </div>
+
+    <!-- Top 10 Cities Leaderboard Modal -->
+    <div id="leaderboardModal" class="overlay hidden">
+      <div class="card">
+        <h2>Top 10 Cities</h2>
+        <p class="subtitle">Combined points of all players per city</p>
+        <ol id="leaderboardList" class="leaderboard-list">
+          <li>Loading...</li>
+        </ol>
+        <button id="closeBoardBtn" class="primary-btn">Back</button>
+      </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="gameOverModal" class="overlay hidden">
+      <div class="card">
+        <h2>Ride Over!</h2>
+        <p class="subtitle">Watch out for throat-level manja! Points added to <strong id="goCity">-</strong></p>
+        <div class="score-summary">
+          <div>Kites: <strong id="goKites">0/20</strong></div>
+          <div>Points: <strong id="goScore">0</strong></div>
+        </div>
+        <button id="playAgainBtn" class="primary-btn">Ride Again</button>
+        <button id="goBoardBtn" class="secondary-btn">Top 10 Cities</button>
+      </div>
+    </div>
+
+    <!-- Win Modal (20 Kites = 1 Kodi!) -->
+    <div id="winModal" class="overlay hidden">
+      <div class="card win-card">
+        <div class="brand-tag win-tag">🎉 1 KODI! 🎉</div>
+        <h2>You Won!</h2>
+        <p class="subtitle">20/20 Kites packed on your <strong>Mario Mobility</strong> scooter!</p>
+        <div class="score-summary">
+          <div>City: <strong id="winCity">-</strong></div>
+          <div>Points: <strong id="winScore">0</strong></div>
+        </div>
+        <button id="winPlayAgainBtn" class="primary-btn">Play Again</button>
+        <button id="winBoardBtn" class="secondary-btn">Top 10 Cities</button>
+      </div>
     </div>
   </div>
 
