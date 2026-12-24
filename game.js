@@ -36,18 +36,18 @@ const winScore = document.getElementById("winScore");
 const winPlayAgainBtn = document.getElementById("winPlayAgainBtn");
 const winBoardBtn = document.getElementById("winBoardBtn");
 
-// Internal logical resolution for crisp 9:16 ratio
+// Internal 9:16 resolution
 const W = 360;
 const H = 640;
 canvas.width = W;
 canvas.height = H;
 
-const TARGET_KITES = 20; // 1 Kodi!
+const TARGET_KITES = 20; // 1 Kodi
 const ROAD_Y = 505;
 const SCOOTER_X = 128;
 const SCOOTER_Y = ROAD_Y - 22;
 
-// State
+// Game state
 let state = "MENU"; // MENU, PLAYING, GAMEOVER, WIN
 let currentCity = "";
 let kitesCollected = 0;
@@ -56,6 +56,7 @@ let lives = 3;
 let speed = 175;
 let roadOffset = 0;
 let wheelAngle = 0;
+let clock = 0;
 let lastTime = 0;
 let toastTimer = 0;
 let hitFlash = 0;
@@ -63,16 +64,20 @@ let isMuted = false;
 
 // Rider state
 let isDucking = false;
-let duckAmount = 0; // 0 = upright, 1 = fully ducked
-let reachTimer = 0; // >0 = arm reaching up to grab kite thread
+let duckAmount = 0;
+let reachTimer = 0;
 let swipeStartY = null;
 
-// Dynamic entities
+// Entities
 let kites = [];
-let threads = [];
+let chakkars = [];
+let streetProps = [];
+let fireTruck = null;
 let confetti = [];
 let kiteSpawnTimer = 1.1;
-let threadSpawnTimer = 1.6;
+let chakkarSpawnTimer = 1.75;
+let propSpawnTimer = 1.2;
+let fireTruckTimer = 11;
 
 function showToast(text, color = "rgba(234, 88, 12, 0.95)") {
   toast.textContent = text;
@@ -87,50 +92,83 @@ function updateHearts() {
 
 function spawnKite() {
   const colors = ["#ef4444", "#8b5cf6", "#10b981", "#ec4899", "#3b82f6", "#eab308", "#f97316"];
-  const y = 215 + Math.random() * 85; // Floating above rider's head
+  const y = 205 + Math.random() * 82;
   kites.push({
     x: W + 45,
     y,
-    tailLen: 72 + Math.random() * 28,
+    tailLen: 68 + Math.random() * 26,
     color: colors[Math.floor(Math.random() * colors.length)],
     size: 20,
-    wobble: Math.random() * Math.PI * 2,
-    caught: false
+    wobble: Math.random() * Math.PI * 2
   });
 }
 
-function spawnThread() {
-  // 55% throat-level (danger!), 25% above head (safe), 20% below scooter/road (safe)
+function spawnChakkar() {
+  // Jalebi-shaped rotating chakkars: throat-level (danger), high (safe), low (safe)
   const roll = Math.random();
   let zone = "throat";
-  let y = SCOOTER_Y - 78; // Right at rider's neck/throat height
-  if (roll > 0.55 && roll <= 0.8) {
+  let y = SCOOTER_Y - 78;
+  let radius = 21;
+
+  if (roll > 0.54 && roll <= 0.78) {
     zone = "high";
-    y = SCOOTER_Y - 165 - Math.random() * 45;
-  } else if (roll > 0.8) {
+    y = SCOOTER_Y - 178 - Math.random() * 35;
+    radius = 17;
+  } else if (roll > 0.78) {
     zone = "low";
-    y = ROAD_Y - 10 + Math.random() * 28;
+    y = ROAD_Y - 14;
+    radius = 18;
   }
 
-  threads.push({
-    x: W + 30,
+  chakkars.push({
+    x: W + 40,
     y,
     zone,
+    radius,
+    angle: Math.random() * Math.PI * 2,
+    spinSpeed: (Math.random() < 0.5 ? -1 : 1) * (6.5 + Math.random() * 3.5),
     passed: false,
-    hit: false,
-    length: zone === "throat" ? 48 : 38
+    hit: false
   });
+}
+
+function spawnStreetProp() {
+  const types = ["pole", "stall", "person", "cow", "dog"];
+  const type = types[Math.floor(Math.random() * types.length)];
+  const kiteColors = ["#ef4444", "#facc15", "#22c55e", "#3b82f6", "#ec4899"];
+
+  streetProps.push({
+    type,
+    x: W + 65,
+    awningColor: ["#f97316", "#dc2626", "#0284c7", "#16a34a"][Math.floor(Math.random() * 4)],
+    shirtColor: ["#2563eb", "#dc2626", "#eab308", "#7c3aed", "#0d9488"][Math.floor(Math.random() * 5)],
+    coatColor: ["#f5f5f4", "#d6d3d1", "#a8a29e", "#92400e"][Math.floor(Math.random() * 4)],
+    stuckKites: [
+      { dx: -26, dy: 82, color: kiteColors[Math.floor(Math.random() * kiteColors.length)] },
+      { dx: 28, dy: 96, color: kiteColors[Math.floor(Math.random() * kiteColors.length)] },
+      { dx: 4, dy: 112, color: kiteColors[Math.floor(Math.random() * kiteColors.length)] }
+    ],
+    phase: Math.random() * Math.PI * 2
+  });
+}
+
+function spawnFireTruck() {
+  fireTruck = {
+    x: W + 150,
+    y: ROAD_Y - 30,
+    speedMult: 1.38
+  };
 }
 
 function burstConfetti() {
   const colors = ["#f97316", "#facc15", "#22c55e", "#3b82f6", "#ec4899", "#ffffff"];
   confetti = [];
-  for (let i = 0; i < 110; i++) {
+  for (let i = 0; i < 120; i++) {
     confetti.push({
       x: Math.random() * W,
-      y: -20 - Math.random() * 260,
-      vx: (Math.random() - 0.5) * 90,
-      vy: 90 + Math.random() * 140,
+      y: -20 - Math.random() * 280,
+      vx: (Math.random() - 0.5) * 95,
+      vy: 95 + Math.random() * 145,
       size: 5 + Math.random() * 6,
       rot: Math.random() * Math.PI * 2,
       vrot: (Math.random() - 0.5) * 8,
@@ -149,10 +187,14 @@ function resetGame() {
   reachTimer = 0;
   hitFlash = 0;
   kites = [];
-  threads = [];
+  chakkars = [];
+  streetProps = [];
+  fireTruck = null;
   confetti = [];
   kiteSpawnTimer = 0.9;
-  threadSpawnTimer = 1.8;
+  chakkarSpawnTimer = 1.85;
+  propSpawnTimer = 0.5;
+  fireTruckTimer = 9;
 
   hudCity.textContent = currentCity;
   hudKites.textContent = "0";
@@ -205,7 +247,6 @@ async function openLeaderboard() {
     .join("");
 }
 
-// Convert screen touch/click to 360x640 canvas coordinates
 function getCanvasPoint(e) {
   const rect = canvas.getBoundingClientRect();
   const pt = e.touches ? e.touches[0] : e;
@@ -219,15 +260,11 @@ function tryCatchKiteAt(cx, cy) {
   reachTimer = 0.28;
   for (let i = kites.length - 1; i >= 0; i--) {
     const k = kites[i];
-    if (k.caught) continue;
-    // Generous hitbox along the hanging thread below the kite
-    const nearX = Math.abs(cx - k.x) < 52 && Math.abs(k.x - (SCOOTER_X + 18)) < 95;
-    const nearY = cy >= k.y - 24 && cy <= k.y + k.tailLen + 36;
+    const nearX = Math.abs(cx - k.x) < 54 && Math.abs(k.x - (SCOOTER_X + 18)) < 100;
+    const nearY = cy >= k.y - 24 && cy <= k.y + k.tailLen + 38;
     if (nearX && nearY) {
-      k.caught = true;
       kitesCollected += 1;
       score += 50;
-      // Gradually increase speed after each kite collected
       speed = 175 + kitesCollected * 11;
       hudKites.textContent = kitesCollected;
       gameAudio.playCatch();
@@ -250,8 +287,6 @@ function onPointerDown(e) {
   gameAudio.unlock();
   const pt = getCanvasPoint(e);
   swipeStartY = pt.y;
-
-  // Tap in the upper zone near a kite thread to grab it
   if (pt.y < SCOOTER_Y - 35) {
     tryCatchKiteAt(pt.x, pt.y);
   }
@@ -280,7 +315,6 @@ canvas.addEventListener("touchstart", onPointerDown, { passive: true });
 canvas.addEventListener("touchmove", onPointerMove, { passive: true });
 window.addEventListener("touchend", onPointerUp);
 
-// Dedicated Duck button (touch + mouse)
 function startDuck(e) {
   e.preventDefault();
   if (state !== "PLAYING") return;
@@ -296,7 +330,6 @@ duckBtn.addEventListener("touchstart", startDuck, { passive: false });
 window.addEventListener("mouseup", stopDuck);
 window.addEventListener("touchend", stopDuck);
 
-// Keyboard support for desktop testing
 window.addEventListener("keydown", (e) => {
   if (state !== "PLAYING") return;
   if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
@@ -346,60 +379,94 @@ goBoardBtn.addEventListener("click", openLeaderboard);
 winBoardBtn.addEventListener("click", openLeaderboard);
 closeBoardBtn.addEventListener("click", () => leaderboardModal.classList.add("hidden"));
 
-// Drawing
+// Ahmedabad Vibe Background
 function drawBackground() {
   const sky = ctx.createLinearGradient(0, 0, 0, ROAD_Y);
-  sky.addColorStop(0, "#0284c7");
-  sky.addColorStop(0.55, "#38bdf8");
-  sky.addColorStop(1, "#fed7aa");
+  sky.addColorStop(0, "#0ea5e9");
+  sky.addColorStop(0.58, "#7dd3fc");
+  sky.addColorStop(1, "#fde68a");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, ROAD_Y);
 
   // Sun
-  const sun = ctx.createRadialGradient(295, 110, 8, 295, 110, 72);
-  sun.addColorStop(0, "rgba(255, 251, 235, 0.95)");
+  const sun = ctx.createRadialGradient(298, 108, 8, 298, 108, 68);
+  sun.addColorStop(0, "rgba(255, 251, 235, 0.96)");
   sun.addColorStop(1, "rgba(253, 224, 71, 0)");
   ctx.fillStyle = sun;
   ctx.beginPath();
-  ctx.arc(295, 110, 72, 0, Math.PI * 2);
+  ctx.arc(298, 108, 68, 0, Math.PI * 2);
   ctx.fill();
 
-  // Parallax city rooftops
-  const far = -(roadOffset * 0.22) % 240;
-  ctx.fillStyle = "rgba(120, 53, 15, 0.25)";
+  // Subtle Sabarmati bridge silhouette
+  ctx.strokeStyle = "rgba(120, 53, 15, 0.22)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, ROAD_Y - 56);
+  ctx.quadraticCurveTo(W * 0.5, ROAD_Y - 96, W, ROAD_Y - 56);
+  ctx.stroke();
+
+  // Pol houses, domes & minarets (Ahmedabad skyline)
+  const far = -(roadOffset * 0.25) % 240;
   for (let x = far - 240; x < W + 240; x += 240) {
-    ctx.fillRect(x + 8, ROAD_Y - 105, 54, 105);
-    ctx.fillRect(x + 70, ROAD_Y - 140, 62, 140);
-    ctx.fillRect(x + 145, ROAD_Y - 92, 52, 92);
-    ctx.fillRect(x + 202, ROAD_Y - 122, 34, 122);
+    // Terracotta / ochre pol facades
+    ctx.fillStyle = "rgba(194, 65, 12, 0.34)";
+    ctx.fillRect(x + 6, ROAD_Y - 102, 56, 102);
+    ctx.fillStyle = "rgba(180, 83, 9, 0.32)";
+    ctx.fillRect(x + 68, ROAD_Y - 134, 64, 134);
+
+    // Dome + minaret accent
+    ctx.fillStyle = "rgba(146, 64, 14, 0.36)";
+    ctx.beginPath();
+    ctx.arc(x + 165, ROAD_Y - 96, 22, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(x + 143, ROAD_Y - 96, 44, 96);
+    ctx.fillRect(x + 194, ROAD_Y - 138, 10, 138);
+
+    // Tiny arched windows
+    ctx.fillStyle = "rgba(255, 251, 235, 0.45)";
+    for (let wy = ROAD_Y - 88; wy < ROAD_Y - 22; wy += 24) {
+      ctx.fillRect(x + 18, wy, 10, 12);
+      ctx.fillRect(x + 38, wy, 10, 12);
+      ctx.fillRect(x + 84, wy - 20, 10, 12);
+      ctx.fillRect(x + 106, wy - 20, 10, 12);
+    }
   }
 
-  // Street trees / poles
-  const mid = -(roadOffset * 0.55) % 180;
-  for (let x = mid - 180; x < W + 180; x += 180) {
-    ctx.fillStyle = "#334155";
-    ctx.fillRect(x + 30, ROAD_Y - 78, 4, 78);
-    ctx.fillStyle = "#16a34a";
+  // Festive bunting flags across upper sky
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 152);
+  ctx.quadraticCurveTo(W * 0.5, 174, W, 152);
+  ctx.stroke();
+
+  const flagColors = ["#f97316", "#facc15", "#22c55e", "#ef4444", "#3b82f6"];
+  for (let fx = 14; fx < W - 10; fx += 26) {
+    const fy = 154 + Math.sin((fx / W) * Math.PI) * 14;
+    ctx.fillStyle = flagColors[(fx / 26) % flagColors.length | 0];
     ctx.beginPath();
-    ctx.arc(x + 115, ROAD_Y - 30, 22, 0, Math.PI * 2);
+    ctx.moveTo(fx - 6, fy);
+    ctx.lineTo(fx + 6, fy);
+    ctx.lineTo(fx, fy + 13);
+    ctx.closePath();
     ctx.fill();
   }
 
-  // Road
+  // Sidewalk & Road
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(0, ROAD_Y - 18, W, 20);
   ctx.fillStyle = "#1e293b";
   ctx.fillRect(0, ROAD_Y, W, H - ROAD_Y);
-  ctx.fillStyle = "#cbd5e1";
-  ctx.fillRect(0, ROAD_Y - 8, W, 10);
 
   const dash = -(roadOffset % 72);
   ctx.fillStyle = "#facc15";
   for (let x = dash - 72; x < W + 72; x += 72) {
-    ctx.fillRect(x, ROAD_Y + 42, 38, 6);
+    ctx.fillRect(x, ROAD_Y + 46, 38, 6);
   }
 
   // Big visible MARIO MOBILITY sign banner
   ctx.save();
-  ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+  ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
   ctx.beginPath();
   ctx.roundRect(W * 0.5 - 122, 92, 244, 34, 10);
   ctx.fill();
@@ -408,6 +475,137 @@ function drawBackground() {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText("MARIO MOBILITY", W * 0.5, 109);
+  ctx.restore();
+}
+
+function drawMiniKite(x, y, size, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, -size);
+  ctx.lineTo(size * 0.8, 0);
+  ctx.lineTo(0, size);
+  ctx.lineTo(-size * 0.8, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.8)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, size);
+  ctx.lineTo(0, size + 10);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawStreetProps() {
+  streetProps.forEach((p) => {
+    if (p.type === "pole") {
+      // Electricity pole with overhead wires & stuck kites
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(p.x - 4, ROAD_Y - 255, 8, 255);
+      ctx.fillRect(p.x - 36, ROAD_Y - 190, 72, 6);
+
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.45)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 160, ROAD_Y - 187);
+      ctx.quadraticCurveTo(p.x - 80, ROAD_Y - 155, p.x, ROAD_Y - 187);
+      ctx.quadraticCurveTo(p.x + 80, ROAD_Y - 155, p.x + 160, ROAD_Y - 187);
+      ctx.stroke();
+
+      p.stuckKites.forEach((sk) => {
+        drawMiniKite(p.x + sk.dx, ROAD_Y - 255 + sk.dy, 10, sk.color);
+      });
+    } else if (p.type === "stall") {
+      // Ahmedabad Jalebi-Fafda / Kite stall on sidewalk
+      ctx.fillStyle = "#fef3c7";
+      ctx.fillRect(p.x - 34, ROAD_Y - 62, 68, 44);
+      ctx.fillStyle = p.awningColor;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 40, ROAD_Y - 62);
+      ctx.lineTo(p.x + 40, ROAD_Y - 62);
+      ctx.lineTo(p.x + 32, ROAD_Y - 82);
+      ctx.lineTo(p.x - 32, ROAD_Y - 82);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#78350f";
+      ctx.font = "800 8px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("FAFḌA-KITE", p.x, ROAD_Y - 40);
+    } else if (p.type === "person") {
+      const wave = Math.sin(clock * 8 + p.phase) * 6;
+      ctx.fillStyle = p.shirtColor;
+      ctx.fillRect(p.x - 6, ROAD_Y - 44, 12, 22);
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath();
+      ctx.arc(p.x, ROAD_Y - 52, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = p.shirtColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(p.x + 6, ROAD_Y - 40);
+      ctx.lineTo(p.x + 15, ROAD_Y - 56 + wave);
+      ctx.stroke();
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(p.x - 5, ROAD_Y - 22, 4, 14);
+      ctx.fillRect(p.x + 1, ROAD_Y - 22, 4, 14);
+    } else if (p.type === "cow") {
+      // Friendly sidewalk cow
+      ctx.fillStyle = p.coatColor;
+      ctx.beginPath();
+      ctx.roundRect(p.x - 22, ROAD_Y - 34, 42, 20, 7);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(p.x + 14, ROAD_Y - 42, 16, 14, 5);
+      ctx.fill();
+      ctx.fillStyle = "#44403c";
+      ctx.fillRect(p.x - 18, ROAD_Y - 16, 5, 16);
+      ctx.fillRect(p.x + 10, ROAD_Y - 16, 5, 16);
+    } else if (p.type === "dog") {
+      const hop = Math.abs(Math.sin(clock * 10 + p.phase)) * 4;
+      ctx.fillStyle = "#b45309";
+      ctx.beginPath();
+      ctx.roundRect(p.x - 12, ROAD_Y - 22 - hop, 24, 11, 5);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(p.x + 12, ROAD_Y - 24 - hop, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(p.x - 10, ROAD_Y - 12 - hop, 3, 12);
+      ctx.fillRect(p.x + 6, ROAD_Y - 12 - hop, 3, 12);
+    }
+  });
+}
+
+function drawFireTruck() {
+  if (!fireTruck) return;
+  const { x, y } = fireTruck;
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Red body
+  ctx.fillStyle = "#dc2626";
+  ctx.beginPath();
+  ctx.roundRect(-62, -46, 124, 38, 6);
+  ctx.fill();
+
+  // White stripe & ladder
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(-58, -28, 116, 6);
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-48, -54, 76, 8);
+
+  // Flashing beacon
+  const flashRed = Math.sin(clock * 18) > 0;
+  ctx.fillStyle = flashRed ? "#ef4444" : "#3b82f6";
+  ctx.beginPath();
+  ctx.arc(24, -52, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wheels
+  drawWheel(-36, -6, 11, wheelAngle * 1.3);
+  drawWheel(34, -6, 11, wheelAngle * 1.3);
   ctx.restore();
 }
 
@@ -424,7 +622,7 @@ function drawWheel(x, y, r, angle) {
   ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = "#0f172a";
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.4;
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 4;
     ctx.beginPath();
@@ -443,11 +641,10 @@ function drawScooterAndRider() {
   ctx.save();
   ctx.translate(SCOOTER_X, SCOOTER_Y + bob);
 
-  // Wheels
   drawWheel(-48, 0, 19, wheelAngle);
   drawWheel(52, 0, 19, wheelAngle);
 
-  // Rear Kite Box behind scooter with live kite count
+  // Rear Kite Box with live counter
   ctx.fillStyle = "#fef3c7";
   ctx.strokeStyle = "#92400e";
   ctx.lineWidth = 2;
@@ -461,18 +658,16 @@ function drawScooterAndRider() {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(String(kitesCollected), -64, -56);
-
   ctx.fillStyle = "#78350f";
   ctx.font = "700 8px system-ui, sans-serif";
   ctx.fillText("KITES", -64, -44);
 
-  // Chassis
+  // Chassis & body
   ctx.fillStyle = "#0f172a";
   ctx.beginPath();
   ctx.roundRect(-54, -15, 114, 12, 5);
   ctx.fill();
 
-  // Scooter body
   ctx.fillStyle = "#f97316";
   ctx.beginPath();
   ctx.moveTo(-58, -17);
@@ -484,7 +679,6 @@ function drawScooterAndRider() {
   ctx.closePath();
   ctx.fill();
 
-  // Side brand label
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
   ctx.roundRect(-45, -37, 88, 17, 4);
@@ -493,7 +687,6 @@ function drawScooterAndRider() {
   ctx.font = "900 8.5px system-ui, sans-serif";
   ctx.fillText("MARIO MOBILITY", -1, -28.5);
 
-  // Seat
   ctx.fillStyle = "#1e293b";
   ctx.beginPath();
   ctx.roundRect(-44, -49, 46, 10, 5);
@@ -508,7 +701,7 @@ function drawScooterAndRider() {
   ctx.lineTo(12, -16);
   ctx.stroke();
 
-  // Rider torso + head (ducks forward/down when ducking)
+  // Rider torso + head
   ctx.save();
   ctx.translate(-14, -42);
   ctx.rotate(lean);
@@ -518,7 +711,6 @@ function drawScooterAndRider() {
   ctx.roundRect(-14, -44 + duckDrop * 0.4, 28, 46 - duckDrop * 0.35, 10);
   ctx.fill();
 
-  // Reaching arm (goes UP when tapping kite thread)
   ctx.strokeStyle = "#0f172a";
   ctx.lineWidth = 7;
   ctx.beginPath();
@@ -531,11 +723,9 @@ function drawScooterAndRider() {
   }
   ctx.stroke();
 
-  // Neck / Throat highlight (vulnerable when upright)
   ctx.fillStyle = "#fde68a";
   ctx.fillRect(-5, -52 + duckDrop * 0.55, 10, 10);
 
-  // Helmeted head
   ctx.fillStyle = "#ea580c";
   ctx.beginPath();
   ctx.arc(0, -60 + duckDrop * 0.6, 15, 0, Math.PI * 2);
@@ -552,8 +742,6 @@ function drawScooterAndRider() {
 function drawKites() {
   kites.forEach((k) => {
     const wy = k.y + Math.sin(k.wobble) * 5;
-
-    // Hanging thread to tap
     ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -561,13 +749,11 @@ function drawKites() {
     ctx.quadraticCurveTo(k.x - 8, wy + k.size + k.tailLen * 0.5, k.x - 4, wy + k.size + k.tailLen);
     ctx.stroke();
 
-    // Small glowing tap cue circle at bottom of thread
-    ctx.fillStyle = "rgba(254, 240, 138, 0.85)";
+    ctx.fillStyle = "rgba(254, 240, 138, 0.9)";
     ctx.beginPath();
     ctx.arc(k.x - 4, wy + k.size + k.tailLen, 5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Diamond kite
     ctx.save();
     ctx.translate(k.x, wy);
     ctx.rotate(-0.18);
@@ -589,42 +775,49 @@ function drawKites() {
   });
 }
 
-function drawThreads() {
-  threads.forEach((t) => {
-    ctx.save();
-    if (t.zone === "throat") {
-      // High-visibility red/white glint for dangerous throat-level manja
-      ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(t.x - 16, t.y);
-      ctx.lineTo(t.x + t.length, t.y);
-      ctx.stroke();
+function drawJalebiChakkar(c) {
+  ctx.save();
+  ctx.translate(c.x, c.y);
 
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath();
-      ctx.moveTo(t.x - 16, t.y);
-      ctx.lineTo(t.x + t.length, t.y);
-      ctx.stroke();
-      ctx.setLineDash([]);
+  if (c.zone === "throat") {
+    // Danger aura + warning sign
+    ctx.fillStyle = "rgba(239, 68, 68, 0.2)";
+    ctx.beginPath();
+    ctx.arc(0, 0, c.radius + 7, 0, Math.PI * 2);
+    ctx.fill();
 
-      // Warning badge near right side
-      ctx.fillStyle = "#ef4444";
-      ctx.font = "900 12px system-ui, sans-serif";
-      ctx.fillText("⚠", t.x - 2, t.y - 10);
-    } else {
-      // Safe high or low loose thread (nothing to do)
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(t.x - 10, t.y);
-      ctx.quadraticCurveTo(t.x + 12, t.y + 6, t.x + t.length, t.y - 3);
-      ctx.stroke();
-    }
-    ctx.restore();
-  });
+    ctx.fillStyle = "#dc2626";
+    ctx.font = "900 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("⚠", 0, -c.radius - 8);
+  }
+
+  ctx.rotate(c.angle);
+  ctx.strokeStyle = c.zone === "throat" ? "#f97316" : "#fbbf24";
+  ctx.lineWidth = c.zone === "throat" ? 4.2 : 3.2;
+  ctx.lineCap = "round";
+
+  // Spiral jalebi chakkar geometry
+  ctx.beginPath();
+  const turns = 2.6;
+  const steps = 42;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const a = t * turns * Math.PI * 2;
+    const r = 3 + t * (c.radius - 3);
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Inner glaze highlight
+  ctx.strokeStyle = c.zone === "throat" ? "#fef08a" : "#ffffff";
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  ctx.restore();
 }
 
 function drawConfetti() {
@@ -639,6 +832,7 @@ function drawConfetti() {
 }
 
 function update(dt) {
+  clock += dt;
   if (toastTimer > 0) {
     toastTimer -= dt;
     if (toastTimer <= 0) toast.classList.add("hidden");
@@ -646,7 +840,6 @@ function update(dt) {
   if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt * 2.5);
   if (reachTimer > 0) reachTimer = Math.max(0, reachTimer - dt);
 
-  // Smooth duck animation
   const targetDuck = isDucking ? 1 : 0;
   duckAmount += (targetDuck - duckAmount) * Math.min(1, dt * 16);
 
@@ -665,46 +858,67 @@ function update(dt) {
 
   if (state !== "PLAYING") return;
 
-  // Scroll world & wheels
   roadOffset = (roadOffset + speed * dt) % 1200;
   wheelAngle += (speed * dt) / 14;
 
-  // Spawn kites
+  // Spawns
   kiteSpawnTimer -= dt;
   if (kiteSpawnTimer <= 0) {
     spawnKite();
     kiteSpawnTimer = Math.max(1.2, 2.5 - kitesCollected * 0.055);
   }
 
-  // Spawn loose threads
-  threadSpawnTimer -= dt;
-  if (threadSpawnTimer <= 0) {
-    spawnThread();
-    threadSpawnTimer = Math.max(1.15, 2.6 - kitesCollected * 0.065);
+  chakkarSpawnTimer -= dt;
+  if (chakkarSpawnTimer <= 0) {
+    spawnChakkar();
+    chakkarSpawnTimer = Math.max(1.15, 2.55 - kitesCollected * 0.065);
+  }
+
+  propSpawnTimer -= dt;
+  if (propSpawnTimer <= 0) {
+    spawnStreetProp();
+    propSpawnTimer = 1.45 + Math.random() * 1.1;
+  }
+
+  fireTruckTimer -= dt;
+  if (fireTruckTimer <= 0 && !fireTruck) {
+    spawnFireTruck();
+    fireTruckTimer = 14 + Math.random() * 6;
   }
 
   // Update kites
   for (let i = kites.length - 1; i >= 0; i--) {
-    const k = kites[i];
-    k.x -= speed * dt;
-    k.wobble += dt * 4;
-    if (k.x < -60) kites.splice(i, 1);
+    kites[i].x -= speed * dt;
+    kites[i].wobble += dt * 4;
+    if (kites[i].x < -60) kites.splice(i, 1);
   }
 
-  // Update threads & throat collision
-  for (let i = threads.length - 1; i >= 0; i--) {
-    const t = threads[i];
-    t.x -= speed * 1.15 * dt;
+  // Update props
+  for (let i = streetProps.length - 1; i >= 0; i--) {
+    streetProps[i].x -= speed * 0.85 * dt;
+    if (streetProps[i].x < -120) streetProps.splice(i, 1);
+  }
 
-    if (t.zone === "throat" && !t.hit && !t.passed) {
-      if (t.x <= SCOOTER_X + 12 && t.x + t.length >= SCOOTER_X - 24) {
+  if (fireTruck) {
+    fireTruck.x -= speed * fireTruck.speedMult * dt;
+    if (fireTruck.x < -160) fireTruck = null;
+  }
+
+  // Update rotating jalebi chakkars & throat check
+  for (let i = chakkars.length - 1; i >= 0; i--) {
+    const c = chakkars[i];
+    c.x -= speed * 1.12 * dt;
+    c.angle += c.spinSpeed * dt;
+
+    if (c.zone === "throat" && !c.hit && !c.passed) {
+      if (c.x + c.radius >= SCOOTER_X - 22 && c.x - c.radius <= SCOOTER_X + 10) {
         if (duckAmount > 0.45) {
-          t.passed = true;
+          c.passed = true;
           score += 20;
           gameAudio.playDodgeSafe();
           showToast("SAFE! +20", "rgba(22, 163, 74, 0.9)");
         } else {
-          t.hit = true;
+          c.hit = true;
           lives -= 1;
           hitFlash = 1;
           updateHearts();
@@ -718,15 +932,17 @@ function update(dt) {
       }
     }
 
-    if (t.x < -80) threads.splice(i, 1);
+    if (c.x < -80) chakkars.splice(i, 1);
   }
 }
 
 function render() {
   drawBackground();
+  drawStreetProps();
+  drawFireTruck();
   drawKites();
   drawScooterAndRider();
-  drawThreads();
+  chakkars.forEach(drawJalebiChakkar);
   if (state === "WIN") drawConfetti();
 
   if (hitFlash > 0) {
