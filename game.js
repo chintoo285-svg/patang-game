@@ -64,7 +64,7 @@ let isMuted = false;
 
 // Rider state
 let isDucking = false;
-let duckAmount = 0;
+let duckAmount = 0; // 0 = normal ride, 1 = full lowrider stunt slide
 let reachTimer = 0;
 let swipeStartY = null;
 
@@ -73,11 +73,13 @@ let kites = [];
 let chakkars = [];
 let streetProps = [];
 let fireTruck = null;
+let sparks = [];
 let confetti = [];
 let kiteSpawnTimer = 1.1;
 let chakkarSpawnTimer = 1.75;
 let propSpawnTimer = 1.2;
-let fireTruckTimer = 11;
+let fireTruckTimer = 10;
+let hornTimer = 4.5;
 
 function showToast(text, color = "rgba(234, 88, 12, 0.95)") {
   toast.textContent = text;
@@ -104,7 +106,6 @@ function spawnKite() {
 }
 
 function spawnChakkar() {
-  // Jalebi-shaped rotating chakkars: throat-level (danger), high (safe), low (safe)
   const roll = Math.random();
   let zone = "throat";
   let y = SCOOTER_Y - 78;
@@ -158,6 +159,8 @@ function spawnFireTruck() {
     y: ROAD_Y - 30,
     speedMult: 1.38
   };
+  gameAudio.playTrafficPass();
+  gameAudio.playHorn(true);
 }
 
 function burstConfetti() {
@@ -189,12 +192,14 @@ function resetGame() {
   kites = [];
   chakkars = [];
   streetProps = [];
+  sparks = [];
   fireTruck = null;
   confetti = [];
   kiteSpawnTimer = 0.9;
   chakkarSpawnTimer = 1.85;
   propSpawnTimer = 0.5;
   fireTruckTimer = 9;
+  hornTimer = 4.2;
 
   hudCity.textContent = currentCity;
   hudKites.textContent = "0";
@@ -216,6 +221,7 @@ async function finishGame(won) {
   hud.classList.add("hidden");
   controlsHint.classList.add("hidden");
   isDucking = false;
+  gameAudio.updateMotor(speed, false, 0);
 
   const finalScore = Math.floor(score);
   await addCityScore(currentCity, finalScore);
@@ -388,7 +394,6 @@ function drawBackground() {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, ROAD_Y);
 
-  // Sun
   const sun = ctx.createRadialGradient(298, 108, 8, 298, 108, 68);
   sun.addColorStop(0, "rgba(255, 251, 235, 0.96)");
   sun.addColorStop(1, "rgba(253, 224, 71, 0)");
@@ -397,7 +402,6 @@ function drawBackground() {
   ctx.arc(298, 108, 68, 0, Math.PI * 2);
   ctx.fill();
 
-  // Subtle Sabarmati bridge silhouette
   ctx.strokeStyle = "rgba(120, 53, 15, 0.22)";
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -405,16 +409,13 @@ function drawBackground() {
   ctx.quadraticCurveTo(W * 0.5, ROAD_Y - 96, W, ROAD_Y - 56);
   ctx.stroke();
 
-  // Pol houses, domes & minarets (Ahmedabad skyline)
   const far = -(roadOffset * 0.25) % 240;
   for (let x = far - 240; x < W + 240; x += 240) {
-    // Terracotta / ochre pol facades
     ctx.fillStyle = "rgba(194, 65, 12, 0.34)";
     ctx.fillRect(x + 6, ROAD_Y - 102, 56, 102);
     ctx.fillStyle = "rgba(180, 83, 9, 0.32)";
     ctx.fillRect(x + 68, ROAD_Y - 134, 64, 134);
 
-    // Dome + minaret accent
     ctx.fillStyle = "rgba(146, 64, 14, 0.36)";
     ctx.beginPath();
     ctx.arc(x + 165, ROAD_Y - 96, 22, Math.PI, 0);
@@ -422,7 +423,6 @@ function drawBackground() {
     ctx.fillRect(x + 143, ROAD_Y - 96, 44, 96);
     ctx.fillRect(x + 194, ROAD_Y - 138, 10, 138);
 
-    // Tiny arched windows
     ctx.fillStyle = "rgba(255, 251, 235, 0.45)";
     for (let wy = ROAD_Y - 88; wy < ROAD_Y - 22; wy += 24) {
       ctx.fillRect(x + 18, wy, 10, 12);
@@ -432,7 +432,6 @@ function drawBackground() {
     }
   }
 
-  // Festive bunting flags across upper sky
   ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -452,7 +451,6 @@ function drawBackground() {
     ctx.fill();
   }
 
-  // Sidewalk & Road
   ctx.fillStyle = "#e2e8f0";
   ctx.fillRect(0, ROAD_Y - 18, W, 20);
   ctx.fillStyle = "#1e293b";
@@ -464,7 +462,6 @@ function drawBackground() {
     ctx.fillRect(x, ROAD_Y + 46, 38, 6);
   }
 
-  // Big visible MARIO MOBILITY sign banner
   ctx.save();
   ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
   ctx.beginPath();
@@ -501,11 +498,9 @@ function drawMiniKite(x, y, size, color) {
 function drawStreetProps() {
   streetProps.forEach((p) => {
     if (p.type === "pole") {
-      // Electricity pole with overhead wires & stuck kites
       ctx.fillStyle = "#334155";
       ctx.fillRect(p.x - 4, ROAD_Y - 255, 8, 255);
       ctx.fillRect(p.x - 36, ROAD_Y - 190, 72, 6);
-
       ctx.strokeStyle = "rgba(15, 23, 42, 0.45)";
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -513,12 +508,10 @@ function drawStreetProps() {
       ctx.quadraticCurveTo(p.x - 80, ROAD_Y - 155, p.x, ROAD_Y - 187);
       ctx.quadraticCurveTo(p.x + 80, ROAD_Y - 155, p.x + 160, ROAD_Y - 187);
       ctx.stroke();
-
       p.stuckKites.forEach((sk) => {
         drawMiniKite(p.x + sk.dx, ROAD_Y - 255 + sk.dy, 10, sk.color);
       });
     } else if (p.type === "stall") {
-      // Ahmedabad Jalebi-Fafda / Kite stall on sidewalk
       ctx.fillStyle = "#fef3c7";
       ctx.fillRect(p.x - 34, ROAD_Y - 62, 68, 44);
       ctx.fillStyle = p.awningColor;
@@ -551,7 +544,6 @@ function drawStreetProps() {
       ctx.fillRect(p.x - 5, ROAD_Y - 22, 4, 14);
       ctx.fillRect(p.x + 1, ROAD_Y - 22, 4, 14);
     } else if (p.type === "cow") {
-      // Friendly sidewalk cow
       ctx.fillStyle = p.coatColor;
       ctx.beginPath();
       ctx.roundRect(p.x - 22, ROAD_Y - 34, 42, 20, 7);
@@ -582,28 +574,22 @@ function drawFireTruck() {
   const { x, y } = fireTruck;
   ctx.save();
   ctx.translate(x, y);
-
-  // Red body
   ctx.fillStyle = "#dc2626";
   ctx.beginPath();
   ctx.roundRect(-62, -46, 124, 38, 6);
   ctx.fill();
-
-  // White stripe & ladder
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(-58, -28, 116, 6);
   ctx.strokeStyle = "#e2e8f0";
   ctx.lineWidth = 2;
   ctx.strokeRect(-48, -54, 76, 8);
 
-  // Flashing beacon
   const flashRed = Math.sin(clock * 18) > 0;
   ctx.fillStyle = flashRed ? "#ef4444" : "#3b82f6";
   ctx.beginPath();
   ctx.arc(24, -52, 6, 0, Math.PI * 2);
   ctx.fill();
 
-  // Wheels
   drawWheel(-36, -6, 11, wheelAngle * 1.3);
   drawWheel(34, -6, 11, wheelAngle * 1.3);
   ctx.restore();
@@ -634,15 +620,35 @@ function drawWheel(x, y, r, angle) {
 }
 
 function drawScooterAndRider() {
-  const bob = Math.sin(wheelAngle * 0.5) * 1.8;
-  const duckDrop = duckAmount * 30;
-  const lean = duckAmount * 0.32;
+  const bob = Math.sin(wheelAngle * 0.5) * 1.8 * (1 - duckAmount * 0.7);
+  // Stunt transform: wheels displace outward while body slams low!
+  const wheelSpread = duckAmount * 22;
+  const bodyDrop = duckAmount * 14;
+  const riderDuckDrop = duckAmount * 30;
+  const lean = duckAmount * 0.42;
 
   ctx.save();
   ctx.translate(SCOOTER_X, SCOOTER_Y + bob);
 
-  drawWheel(-48, 0, 19, wheelAngle);
-  drawWheel(52, 0, 19, wheelAngle);
+  // Extended hydraulic stunt arms connecting lowered body to outward wheels
+  if (duckAmount > 0.05) {
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-48, -10 + bodyDrop);
+    ctx.lineTo(-48 - wheelSpread, 0);
+    ctx.moveTo(52, -10 + bodyDrop);
+    ctx.lineTo(52 + wheelSpread, 0);
+    ctx.stroke();
+  }
+
+  // Wheels slide outward during stunt duck
+  drawWheel(-48 - wheelSpread, 0, 19, wheelAngle);
+  drawWheel(52 + wheelSpread, 0, 19, wheelAngle);
+
+  // Scooter body & rider drop down between the widened wheels
+  ctx.save();
+  ctx.translate(0, bodyDrop);
 
   // Rear Kite Box with live counter
   ctx.fillStyle = "#fef3c7";
@@ -701,42 +707,50 @@ function drawScooterAndRider() {
   ctx.lineTo(12, -16);
   ctx.stroke();
 
-  // Rider torso + head
+  // Rider torso + head (deep stunt tuck)
   ctx.save();
   ctx.translate(-14, -42);
   ctx.rotate(lean);
 
   ctx.fillStyle = "#0f172a";
   ctx.beginPath();
-  ctx.roundRect(-14, -44 + duckDrop * 0.4, 28, 46 - duckDrop * 0.35, 10);
+  ctx.roundRect(-14, -44 + riderDuckDrop * 0.4, 28, 46 - riderDuckDrop * 0.35, 10);
   ctx.fill();
 
   ctx.strokeStyle = "#0f172a";
   ctx.lineWidth = 7;
   ctx.beginPath();
   if (reachTimer > 0) {
-    ctx.moveTo(4, -34 + duckDrop * 0.4);
+    ctx.moveTo(4, -34 + riderDuckDrop * 0.4);
     ctx.lineTo(28, -96);
   } else {
-    ctx.moveTo(4, -34 + duckDrop * 0.4);
-    ctx.lineTo(62, -26 - duckDrop * 0.15);
+    ctx.moveTo(4, -34 + riderDuckDrop * 0.4);
+    ctx.lineTo(62, -26 - riderDuckDrop * 0.15);
   }
   ctx.stroke();
 
   ctx.fillStyle = "#fde68a";
-  ctx.fillRect(-5, -52 + duckDrop * 0.55, 10, 10);
+  ctx.fillRect(-5, -52 + riderDuckDrop * 0.55, 10, 10);
 
   ctx.fillStyle = "#ea580c";
   ctx.beginPath();
-  ctx.arc(0, -60 + duckDrop * 0.6, 15, 0, Math.PI * 2);
+  ctx.arc(0, -60 + riderDuckDrop * 0.6, 15, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#e2e8f0";
   ctx.beginPath();
-  ctx.roundRect(4, -66 + duckDrop * 0.6, 14, 9, 4);
+  ctx.roundRect(4, -66 + riderDuckDrop * 0.6, 14, 9, 4);
   ctx.fill();
 
   ctx.restore();
+  ctx.restore(); // end bodyDrop
   ctx.restore();
+}
+
+function drawSparks() {
+  sparks.forEach((s) => {
+    ctx.fillStyle = `rgba(250, 204, 21, ${s.life})`;
+    ctx.fillRect(s.x, s.y, 4, 2);
+  });
 }
 
 function drawKites() {
@@ -780,7 +794,6 @@ function drawJalebiChakkar(c) {
   ctx.translate(c.x, c.y);
 
   if (c.zone === "throat") {
-    // Danger aura + warning sign
     ctx.fillStyle = "rgba(239, 68, 68, 0.2)";
     ctx.beginPath();
     ctx.arc(0, 0, c.radius + 7, 0, Math.PI * 2);
@@ -797,7 +810,6 @@ function drawJalebiChakkar(c) {
   ctx.lineWidth = c.zone === "throat" ? 4.2 : 3.2;
   ctx.lineCap = "round";
 
-  // Spiral jalebi chakkar geometry
   ctx.beginPath();
   const turns = 2.6;
   const steps = 42;
@@ -812,7 +824,6 @@ function drawJalebiChakkar(c) {
   }
   ctx.stroke();
 
-  // Inner glaze highlight
   ctx.strokeStyle = c.zone === "throat" ? "#fef08a" : "#ffffff";
   ctx.lineWidth = 1.4;
   ctx.stroke();
@@ -843,6 +854,8 @@ function update(dt) {
   const targetDuck = isDucking ? 1 : 0;
   duckAmount += (targetDuck - duckAmount) * Math.min(1, dt * 16);
 
+  gameAudio.updateMotor(speed, state === "PLAYING", duckAmount);
+
   if (state === "WIN") {
     confetti.forEach((c) => {
       c.x += c.vx * dt;
@@ -860,6 +873,32 @@ function update(dt) {
 
   roadOffset = (roadOffset + speed * dt) % 1200;
   wheelAngle += (speed * dt) / 14;
+
+  // Emit road-scrape sparks during lowrider stunt slide
+  if (duckAmount > 0.65 && Math.random() < 0.7) {
+    sparks.push({
+      x: SCOOTER_X - 24 + (Math.random() - 0.5) * 30,
+      y: ROAD_Y - 6,
+      vx: -speed * (0.6 + Math.random() * 0.4),
+      vy: -25 - Math.random() * 45,
+      life: 0.9
+    });
+  }
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i];
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.life -= dt * 3;
+    if (s.life <= 0) sparks.splice(i, 1);
+  }
+
+  // Periodic junction horn / traffic ambience
+  hornTimer -= dt;
+  if (hornTimer <= 0) {
+    if (Math.random() < 0.65) gameAudio.playHorn(Math.random() < 0.7);
+    else gameAudio.playTrafficPass();
+    hornTimer = 4 + Math.random() * 5.5;
+  }
 
   // Spawns
   kiteSpawnTimer -= dt;
@@ -886,14 +925,12 @@ function update(dt) {
     fireTruckTimer = 14 + Math.random() * 6;
   }
 
-  // Update kites
   for (let i = kites.length - 1; i >= 0; i--) {
     kites[i].x -= speed * dt;
     kites[i].wobble += dt * 4;
     if (kites[i].x < -60) kites.splice(i, 1);
   }
 
-  // Update props
   for (let i = streetProps.length - 1; i >= 0; i--) {
     streetProps[i].x -= speed * 0.85 * dt;
     if (streetProps[i].x < -120) streetProps.splice(i, 1);
@@ -904,7 +941,6 @@ function update(dt) {
     if (fireTruck.x < -160) fireTruck = null;
   }
 
-  // Update rotating jalebi chakkars & throat check
   for (let i = chakkars.length - 1; i >= 0; i--) {
     const c = chakkars[i];
     c.x -= speed * 1.12 * dt;
@@ -916,7 +952,7 @@ function update(dt) {
           c.passed = true;
           score += 20;
           gameAudio.playDodgeSafe();
-          showToast("SAFE! +20", "rgba(22, 163, 74, 0.9)");
+          showToast("STUNT SAFE! +20", "rgba(22, 163, 74, 0.9)");
         } else {
           c.hit = true;
           lives -= 1;
@@ -942,6 +978,7 @@ function render() {
   drawFireTruck();
   drawKites();
   drawScooterAndRider();
+  drawSparks();
   chakkars.forEach(drawJalebiChakkar);
   if (state === "WIN") drawConfetti();
 
