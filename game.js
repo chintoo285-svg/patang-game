@@ -48,7 +48,7 @@ const SCOOTER_X = 128;
 const SCOOTER_Y = ROAD_Y - 22;
 
 // Game state
-let state = "MENU"; // MENU, PLAYING, GAMEOVER, WIN
+let state = "MENU"; // MENU, READY, PLAYING, PAUSED, GAMEOVER, WIN
 let currentCity = "";
 let kitesCollected = 0;
 let score = 0;
@@ -59,6 +59,7 @@ let wheelAngle = 0;
 let clock = 0;
 let lastTime = 0;
 let toastTimer = 0;
+let readyTimer = 0;
 let hitFlash = 0;
 let isMuted = false;
 
@@ -81,11 +82,11 @@ let propSpawnTimer = 1.2;
 let fireTruckTimer = 10;
 let hornTimer = 4.5;
 
-function showToast(text, color = "rgba(234, 88, 12, 0.95)") {
+function showToast(text, color = "rgba(234, 88, 12, 0.95)", duration = 1.1) {
   toast.textContent = text;
   toast.style.background = color;
   toast.classList.remove("hidden");
-  toastTimer = 1.1;
+  toastTimer = duration;
 }
 
 function updateHearts() {
@@ -200,6 +201,7 @@ function resetGame() {
   propSpawnTimer = 0.5;
   fireTruckTimer = 9;
   hornTimer = 4.2;
+  readyTimer = 2.0;
 
   hudCity.textContent = currentCity;
   hudKites.textContent = "0";
@@ -212,8 +214,22 @@ function resetGame() {
   hud.classList.remove("hidden");
   controlsHint.classList.remove("hidden");
 
-  state = "PLAYING";
-  showToast("GO! 1 KODI (20)", "rgba(14, 165, 233, 0.95)");
+  state = "READY";
+  showToast("READY • TAP KITES • DUCK ⚠", "rgba(14, 165, 233, 0.95)", 2.0);
+}
+
+function setPaused(paused) {
+  if (paused && (state === "PLAYING" || state === "READY")) {
+    state = "PAUSED";
+    isDucking = false;
+    swipeStartY = null;
+    gameAudio.updateMotor(speed, false, 0);
+    showToast("PAUSED (Press P)", "rgba(15, 23, 42, 0.92)", 999);
+  } else if (!paused && state === "PAUSED") {
+    state = readyTimer > 0 ? "READY" : "PLAYING";
+    toast.classList.add("hidden");
+    toastTimer = 0;
+  }
 }
 
 async function finishGame(won) {
@@ -241,6 +257,7 @@ async function finishGame(won) {
 }
 
 async function openLeaderboard() {
+  if (state === "PLAYING" || state === "READY") setPaused(true);
   leaderboardList.innerHTML = "<li>Loading...</li>";
   leaderboardModal.classList.remove("hidden");
   const top = await getTopCities(10);
@@ -289,7 +306,12 @@ function tryCatchKiteAt(cx, cy) {
 }
 
 function onPointerDown(e) {
-  if (state !== "PLAYING") return;
+  if (state === "PAUSED") {
+    gameAudio.unlock();
+    setPaused(false);
+    return;
+  }
+  if (state !== "PLAYING" && state !== "READY") return;
   gameAudio.unlock();
   const pt = getCanvasPoint(e);
   swipeStartY = pt.y;
@@ -299,7 +321,7 @@ function onPointerDown(e) {
 }
 
 function onPointerMove(e) {
-  if (state !== "PLAYING" || swipeStartY === null) return;
+  if ((state !== "PLAYING" && state !== "READY") || swipeStartY === null) return;
   const pt = getCanvasPoint(e);
   if (pt.y - swipeStartY > 28 && !isDucking) {
     isDucking = true;
@@ -323,7 +345,8 @@ window.addEventListener("touchend", onPointerUp);
 
 function startDuck(e) {
   e.preventDefault();
-  if (state !== "PLAYING") return;
+  if (state === "PAUSED") setPaused(false);
+  if (state !== "PLAYING" && state !== "READY") return;
   gameAudio.unlock();
   if (!isDucking) gameAudio.playDuck();
   isDucking = true;
@@ -337,7 +360,17 @@ window.addEventListener("mouseup", stopDuck);
 window.addEventListener("touchend", stopDuck);
 
 window.addEventListener("keydown", (e) => {
-  if (state !== "PLAYING") return;
+  if (e.key === "p" || e.key === "P" || e.key === "Escape") {
+    if (state === "PLAYING" || state === "READY") {
+      setPaused(true);
+      return;
+    }
+    if (state === "PAUSED") {
+      setPaused(false);
+      return;
+    }
+  }
+  if (state !== "PLAYING" && state !== "READY") return;
   if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
     if (!isDucking) gameAudio.playDuck();
     isDucking = true;
@@ -349,6 +382,12 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => {
   if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
     isDucking = false;
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && (state === "PLAYING" || state === "READY")) {
+    setPaused(true);
   }
 });
 
@@ -621,7 +660,6 @@ function drawWheel(x, y, r, angle) {
 
 function drawScooterAndRider() {
   const bob = Math.sin(wheelAngle * 0.5) * 1.8 * (1 - duckAmount * 0.7);
-  // Stunt transform: wheels displace outward while body slams low!
   const wheelSpread = duckAmount * 22;
   const bodyDrop = duckAmount * 14;
   const riderDuckDrop = duckAmount * 30;
@@ -630,7 +668,6 @@ function drawScooterAndRider() {
   ctx.save();
   ctx.translate(SCOOTER_X, SCOOTER_Y + bob);
 
-  // Extended hydraulic stunt arms connecting lowered body to outward wheels
   if (duckAmount > 0.05) {
     ctx.strokeStyle = "#64748b";
     ctx.lineWidth = 4;
@@ -642,11 +679,9 @@ function drawScooterAndRider() {
     ctx.stroke();
   }
 
-  // Wheels slide outward during stunt duck
   drawWheel(-48 - wheelSpread, 0, 19, wheelAngle);
   drawWheel(52 + wheelSpread, 0, 19, wheelAngle);
 
-  // Scooter body & rider drop down between the widened wheels
   ctx.save();
   ctx.translate(0, bodyDrop);
 
@@ -707,7 +742,7 @@ function drawScooterAndRider() {
   ctx.lineTo(12, -16);
   ctx.stroke();
 
-  // Rider torso + head (deep stunt tuck)
+  // Rider torso + head
   ctx.save();
   ctx.translate(-14, -42);
   ctx.rotate(lean);
@@ -742,7 +777,7 @@ function drawScooterAndRider() {
   ctx.fill();
 
   ctx.restore();
-  ctx.restore(); // end bodyDrop
+  ctx.restore();
   ctx.restore();
 }
 
@@ -843,8 +878,13 @@ function drawConfetti() {
 }
 
 function update(dt) {
+  if (state === "PAUSED") {
+    gameAudio.updateMotor(speed, false, 0);
+    return;
+  }
+
   clock += dt;
-  if (toastTimer > 0) {
+  if (toastTimer > 0 && toastTimer < 900) {
     toastTimer -= dt;
     if (toastTimer <= 0) toast.classList.add("hidden");
   }
@@ -854,7 +894,8 @@ function update(dt) {
   const targetDuck = isDucking ? 1 : 0;
   duckAmount += (targetDuck - duckAmount) * Math.min(1, dt * 16);
 
-  gameAudio.updateMotor(speed, state === "PLAYING", duckAmount);
+  const activeRun = state === "PLAYING" || state === "READY";
+  gameAudio.updateMotor(speed, activeRun, duckAmount);
 
   if (state === "WIN") {
     confetti.forEach((c) => {
@@ -869,12 +910,21 @@ function update(dt) {
     return;
   }
 
-  if (state !== "PLAYING") return;
+  if (!activeRun) return;
 
-  roadOffset = (roadOffset + speed * dt) % 1200;
-  wheelAngle += (speed * dt) / 14;
+  // Keep scrolling smoothly during READY grace window before hazards spawn
+  roadOffset = (roadOffset + speed * 0.75 * dt) % 1200;
+  wheelAngle += (speed * 0.75 * dt) / 14;
 
-  // Emit road-scrape sparks during lowrider stunt slide
+  if (state === "READY") {
+    readyTimer -= dt;
+    if (readyTimer <= 0) {
+      state = "PLAYING";
+      showToast("GO! 20 = 1 KODI", "rgba(22, 163, 74, 0.95)", 0.9);
+    }
+    return;
+  }
+
   if (duckAmount > 0.65 && Math.random() < 0.7) {
     sparks.push({
       x: SCOOTER_X - 24 + (Math.random() - 0.5) * 30,
@@ -892,7 +942,6 @@ function update(dt) {
     if (s.life <= 0) sparks.splice(i, 1);
   }
 
-  // Periodic junction horn / traffic ambience
   hornTimer -= dt;
   if (hornTimer <= 0) {
     if (Math.random() < 0.65) gameAudio.playHorn(Math.random() < 0.7);
@@ -900,7 +949,6 @@ function update(dt) {
     hornTimer = 4 + Math.random() * 5.5;
   }
 
-  // Spawns
   kiteSpawnTimer -= dt;
   if (kiteSpawnTimer <= 0) {
     spawnKite();
@@ -981,6 +1029,19 @@ function render() {
   drawSparks();
   chakkars.forEach(drawJalebiChakkar);
   if (state === "WIN") drawConfetti();
+
+  if (state === "PAUSED") {
+    ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 28px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("PAUSED", W * 0.5, H * 0.42);
+    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.fillText("Tap screen or press P to resume", W * 0.5, H * 0.47);
+    ctx.restore();
+  }
 
   if (hitFlash > 0) {
     ctx.fillStyle = `rgba(220, 38, 38, ${hitFlash * 0.35})`;
