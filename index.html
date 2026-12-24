@@ -22,7 +22,7 @@
       </div>
     </div>
 
-    <!-- On-screen popup (e.g., "+1 Kite!", "DUCK!", "1 KODI!") -->
+    <!-- On-screen popup (e.g., "+1 Kite!", "STUNT SAFE!", "1 KODI!") -->
     <div id="toast" class="hidden"></div>
 
     <!-- Bottom Thumb Controls for 9:16 mobile -->
@@ -36,7 +36,7 @@
       <div class="card">
         <div class="brand-tag">MARIO MOBILITY</div>
         <h1>Mario Kite Festival</h1>
-        <p class="subtitle">Collect 20 Kites (1 Kodi) • Duck Throat-Level Threads!</p>
+        <p class="subtitle">Collect 20 Kites (1 Kodi) • Stunt-Duck Jalebi Chakkars!</p>
 
         <label for="cityInput">Enter Your City</label>
         <input
@@ -53,6 +53,16 @@
           <button type="button" class="chip" data-city="Gandhinagar">Gandhinagar</button>
           <button type="button" class="chip" data-city="Jaipur">Jaipur</button>
           <button type="button" class="chip" data-city="Vadodara">Vadodara</button>
+        </div>
+
+        <div class="tutorial-box">
+          <div class="tutorial-title">How to Play</div>
+          <ul class="tutorial-list">
+            <li><strong>Tap kite threads</strong> above your head so the rider grabs them into the rear box.</li>
+            <li><strong>Pull down / hold DUCK</strong> to stunt-drop your Mario Mobility scooter and avoid throat-level <strong>jalebi chakkars</strong> (3 ❤️).</li>
+            <li><strong>High &amp; low chakkars</strong> are safe—no need to duck.</li>
+            <li><strong>Collect 20 kites (1 Kodi)</strong> to win &amp; trigger confetti! Speed rises with each kite.</li>
+          </ul>
         </div>
 
         <button id="startBtn" class="primary-btn">Start Ride</button>
@@ -76,7 +86,7 @@
     <div id="gameOverModal" class="overlay hidden">
       <div class="card">
         <h2>Ride Over!</h2>
-        <p class="subtitle">Watch out for throat-level manja! Points added to <strong id="goCity">-</strong></p>
+        <p class="subtitle">Watch out for throat-level jalebi chakkars! Points added to <strong id="goCity">-</strong></p>
         <div class="score-summary">
           <div>Kites: <strong id="goKites">0/20</strong></div>
           <div>Points: <strong id="goScore">0</strong></div>
